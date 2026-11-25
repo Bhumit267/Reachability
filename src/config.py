@@ -8,13 +8,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Application settings schema backed by environment variables."""
 
-    falkordb_host: str = Field(default="localhost", alias="FALKORDB_HOST")
-    falkordb_port: int = Field(default=6379, alias="FALKORDB_PORT")
-    falkordb_graph: str = Field(default="cve_commander", alias="FALKORDB_GRAPH")
-    llm_provider: str = Field(default="ollama", alias="LLM_PROVIDER")
-    llm_model: str = Field(default="llama3.2", alias="LLM_MODEL")
+    neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
+    neo4j_username: str = Field(default="neo4j", alias="NEO4J_USERNAME")
+    neo4j_password: str = Field(default="reachability123", alias="NEO4J_PASSWORD")
+    neo4j_database: str = Field(default="neo4j", alias="NEO4J_DATABASE")
+
+    llm_provider: str = Field(default="ollama_cloud", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gemma4:31b", alias="LLM_MODEL")
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
-    llm_base_url: str = Field(default="http://localhost:11434/v1", alias="LLM_BASE_URL")
+    llm_base_url: str = Field(default="https://ollama.com/v1", alias="LLM_BASE_URL")
 
     model_config = SettingsConfigDict(
         env_file=".env",

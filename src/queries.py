@@ -3,9 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
-from falkordb import Graph
-
-from src.db import get_graph
+from src.db import Graph, get_graph
 from src.models import (
     AttackPath,
     CodeImpact,
@@ -14,6 +12,7 @@ from src.models import (
     IncidentTimeline,
     MemoryEpisodeModel,
     OwnerOnCall,
+    ServiceCveValidation,
     ServiceModel,
     TimelineEvent,
 )
@@ -52,13 +51,8 @@ def find_attack_paths(
     g = graph or get_graph()
     cve_match = "MATCH (a)-[:HAS_VULN]->(v:Vulnerability {cve_id: $cve}) " if cve_id else ""
     cypher = (
-        f"MATCH path = (s:Service)-[:RUNS_ON]->(a:Asset)-[:REACHES]->(cj:CrownJewel) "
-        f"WHERE (s.name = $svc OR s.id = $svc) {cve_match}"
-        f"RETURN [n IN nodes(path) | coalesce(n.name, n.id)], [r IN relationships(path) | type(r)], cj.name, length(path) "
-        f"UNION "
-        f"MATCH path = (s:Service)-[:RUNS_ON]->(a:Asset)-[:USES_IDENTITY]->(i:Identity)-[:HAS_PERMISSION]->(p:Permission)-[:GRANTS_ACCESS_TO]->(cj:CrownJewel) "
-        f"WHERE (s.name = $svc OR s.id = $svc) {cve_match}"
-        f"RETURN [n IN nodes(path) | coalesce(n.name, n.id)], [r IN relationships(path) | type(r)], cj.name, length(path)"
+        f"MATCH path = (s:Service)-[:RUNS_ON]->(a:Asset)-[:REACHES]->(cj:CrownJewel) WHERE (s.name = $svc OR s.id = $svc) {cve_match}RETURN [n IN nodes(path) | coalesce(n.name, n.id)], [r IN relationships(path) | type(r)], cj.name, length(path) "
+        f"UNION MATCH path = (s:Service)-[:RUNS_ON]->(a:Asset)-[:USES_IDENTITY]->(i:Identity)-[:HAS_PERMISSION]->(p:Permission)-[:GRANTS_ACCESS_TO]->(cj:CrownJewel) WHERE (s.name = $svc OR s.id = $svc) {cve_match}RETURN [n IN nodes(path) | coalesce(n.name, n.id)], [r IN relationships(path) | type(r)], cj.name, length(path)"
     )
     params = {"svc": service_name.strip()}
     if cve_id:
@@ -84,10 +78,8 @@ def rank_cves_by_reachability(service_name: str, graph: Optional[Graph] = None) 
     g = graph or get_graph()
     cypher = (
         "MATCH (s:Service)-[:RUNS_ON]->(a:Asset)-[:HAS_VULN]->(v:Vulnerability) WHERE s.name = $svc OR s.id = $svc "
-        "OPTIONAL MATCH (a)-[:REACHES]->(cj1:CrownJewel) "
-        "OPTIONAL MATCH (a)-[:USES_IDENTITY]->(:Identity)-[:HAS_PERMISSION]->(:Permission)-[:GRANTS_ACCESS_TO]->(cj2:CrownJewel) "
-        "WITH v, a, collect(DISTINCT cj1.name) + collect(DISTINCT cj2.name) AS raw_cjs "
-        "RETURN v.cve_id, v.severity, v.cvss, collect(DISTINCT a.name), [x IN raw_cjs WHERE x IS NOT NULL AND x <> ''] ORDER BY v.cvss DESC"
+        "OPTIONAL MATCH (a)-[:REACHES]->(cj1:CrownJewel) OPTIONAL MATCH (a)-[:USES_IDENTITY]->(:Identity)-[:HAS_PERMISSION]->(:Permission)-[:GRANTS_ACCESS_TO]->(cj2:CrownJewel) "
+        "WITH v, a, collect(DISTINCT cj1.name) + collect(DISTINCT cj2.name) AS raw_cjs RETURN v.cve_id, v.severity, v.cvss, collect(DISTINCT a.name), [x IN raw_cjs WHERE x IS NOT NULL AND x <> ''] ORDER BY v.cvss DESC"
     )
     res = g.query(cypher, {"svc": service_name.strip()}).result_set
     assessments = []
@@ -115,26 +107,35 @@ def get_code_impact(service_name: str, graph: Optional[Graph] = None) -> Optiona
     """Map a service to its repository, exposed files, functions, owner, and on-call rotation."""
     if not service_name or not service_name.strip():
         return None
-    g = graph or get_graph()
-    cypher = (
-        "MATCH (s:Service)-[:HAS_REPO]->(r:Repo) WHERE s.name = $svc OR s.id = $svc "
-        "OPTIONAL MATCH (r)-[:CONTAINS]->(f:File) OPTIONAL MATCH (f)-[:DEFINES]->(fn:Function) "
-        "OPTIONAL MATCH (s)-[:OWNED_BY]->(o:Owner) OPTIONAL MATCH (o)-[:ON_CALL]->(oc:OnCall) "
-        "RETURN s.name, r.name, collect(DISTINCT f.path), collect(DISTINCT fn.name), coalesce(o.name, 'Unassigned'), coalesce(oc.name, 'Unassigned') LIMIT 1"
-    )
-    res = g.query(cypher, {"svc": service_name.strip()}).result_set
-    if not res:
+    g, svc_target = graph or get_graph(), service_name.strip()
+    svc_res = g.query("MATCH (s:Service) WHERE s.name = $svc OR s.id = $svc RETURN s.name LIMIT 1", {"svc": svc_target}).result_set
+    if not svc_res:
         return None
-    r = res[0]
-    svc, repo, files, functions = str(r[0]), str(r[1]), [str(f) for f in r[2] if f], [str(fn) for fn in r[3] if fn]
-    owner, on_call = str(r[4]), str(r[5])
-    primary_file, primary_fn = files[0] if files else "unknown_file", functions[0] if functions else "unknown_fn"
-    path = GraphPath(
-        nodes=[primary_fn, primary_file, repo, svc, owner, on_call],
-        edges=["DEFINED_IN", "IN_REPO", "SERVICE", "OWNED_BY", "ON_CALL"],
-        readable=f"{primary_fn} <-[:DEFINES]- {primary_file} <-[:CONTAINS]- {repo} <-[:HAS_REPO]- {svc} -[:OWNED_BY]-> {owner} -[:ON_CALL]-> {on_call}",
-    )
-    return CodeImpact(service=svc, repo=repo, files=files, functions=functions, owner=owner, on_call=on_call, path=path)
+    svc = str(svc_res[0][0])
+    code_cypher = "MATCH (s:Service) WHERE s.name = $svc OPTIONAL MATCH (s)-[:HAS_REPO]->(r:Repo) OPTIONAL MATCH (r)-[:CONTAINS]->(f:File) OPTIONAL MATCH (f)-[:DEFINES]->(fn:Function) RETURN r.name, f.path, fn.name"
+    code_rows = g.query(code_cypher, {"svc": svc}).result_set
+    repo = str(code_rows[0][0]) if code_rows and code_rows[0][0] is not None else None
+    files = list(dict.fromkeys(str(r[1]) for r in code_rows if r[1] is not None))
+    functions = list(dict.fromkeys(str(r[2]) for r in code_rows if r[2] is not None))
+    code_path: Optional[GraphPath] = None
+    if repo:
+        primary_pair = next(((str(r[1]), str(r[2])) for r in code_rows if r[1] and r[2]), None)
+        if primary_pair:
+            code_path = GraphPath(nodes=[svc, repo, primary_pair[0], primary_pair[1]], edges=["HAS_REPO", "CONTAINS", "DEFINES"], readable=f"{svc} -[:HAS_REPO]-> {repo} -[:CONTAINS]-> {primary_pair[0]} -[:DEFINES]-> {primary_pair[1]}")
+        elif files:
+            code_path = GraphPath(nodes=[svc, repo, files[0]], edges=["HAS_REPO", "CONTAINS"], readable=f"{svc} -[:HAS_REPO]-> {repo} -[:CONTAINS]-> {files[0]}")
+        else:
+            code_path = GraphPath(nodes=[svc, repo], edges=["HAS_REPO"], readable=f"{svc} -[:HAS_REPO]-> {repo}")
+    owner_cypher = "MATCH (s:Service) WHERE s.name = $svc OPTIONAL MATCH (s)-[:OWNED_BY]->(o:Owner) OPTIONAL MATCH (o)-[:ON_CALL]->(oc:OnCall) RETURN o.name, oc.name LIMIT 1"
+    owner_rows = g.query(owner_cypher, {"svc": svc}).result_set
+    owner = str(owner_rows[0][0]) if owner_rows and owner_rows[0][0] is not None else None
+    on_call = str(owner_rows[0][1]) if owner_rows and owner_rows[0][1] is not None else None
+    ownership_path: Optional[GraphPath] = None
+    if owner and on_call:
+        ownership_path = GraphPath(nodes=[svc, owner, on_call], edges=["OWNED_BY", "ON_CALL"], readable=f"{svc} -[:OWNED_BY]-> {owner} -[:ON_CALL]-> {on_call}")
+    elif owner:
+        ownership_path = GraphPath(nodes=[svc, owner], edges=["OWNED_BY"], readable=f"{svc} -[:OWNED_BY]-> {owner}")
+    return CodeImpact(service=svc, repo=repo, files=files, functions=functions, owner=owner, on_call=on_call, code_path=code_path, ownership_path=ownership_path, path=code_path or ownership_path)
 
 
 def get_owners_and_oncall(service_name: str, graph: Optional[Graph] = None) -> Optional[OwnerOnCall]:
@@ -142,11 +143,7 @@ def get_owners_and_oncall(service_name: str, graph: Optional[Graph] = None) -> O
     if not service_name or not service_name.strip():
         return None
     g = graph or get_graph()
-    cypher = (
-        "MATCH (s:Service)-[:OWNED_BY]->(o:Owner) WHERE s.name = $svc OR s.id = $svc "
-        "OPTIONAL MATCH (o)-[:ON_CALL]->(oc:OnCall) "
-        "RETURN s.name, o.name, o.email, o.team, coalesce(oc.name, 'Unassigned'), coalesce(oc.phone, ''), coalesce(oc.schedule, ''), coalesce(oc.active, false) LIMIT 1"
-    )
+    cypher = "MATCH (s:Service)-[:OWNED_BY]->(o:Owner) WHERE s.name = $svc OR s.id = $svc OPTIONAL MATCH (o)-[:ON_CALL]->(oc:OnCall) RETURN s.name, o.name, o.email, o.team, coalesce(oc.name, 'Unassigned'), coalesce(oc.phone, ''), coalesce(oc.schedule, ''), coalesce(oc.active, false) LIMIT 1"
     res = g.query(cypher, {"svc": service_name.strip()}).result_set
     if not res:
         return None
@@ -164,13 +161,7 @@ def find_similar_incidents(
     if not service_name or not service_name.strip():
         return []
     g = graph or get_graph()
-    cypher = (
-        "MATCH (m:MemoryEpisode) WHERE m.service = $svc OR m.service = ('svc-' + $svc) "
-        "OPTIONAL MATCH (inc:Incident {id: m.incident_id}) OPTIONAL MATCH (inc)-[:FOLLOWS]->(rb:RunbookStep) "
-        "RETURN m.id, m.summary, m.service, coalesce(m.outcome, m.key_takeaway, m.lesson_learned, 'Resolved'), "
-        "coalesce(m.runbook_step, rb.name, 'Default Runbook Mitigation'), coalesce(m.success, rb.status = 'SUCCESS', true), "
-        "coalesce(m.timestamp, inc.created_at, '2024-01-01T00:00:00Z') ORDER BY m.timestamp DESC LIMIT $limit"
-    )
+    cypher = "MATCH (m:MemoryEpisode) WHERE m.service = $svc OR m.service = ('svc-' + $svc) OPTIONAL MATCH (inc:Incident {id: m.incident_id}) OPTIONAL MATCH (inc)-[:FOLLOWS]->(rb:RunbookStep) RETURN m.id, m.summary, m.service, coalesce(m.outcome, m.key_takeaway, m.lesson_learned, 'Resolved'), coalesce(m.runbook_step, rb.name, 'Default Runbook Mitigation'), coalesce(m.success, rb.status = 'SUCCESS', true), coalesce(m.timestamp, inc.created_at, '2024-01-01T00:00:00Z') ORDER BY m.timestamp DESC LIMIT $limit"
     res = g.query(cypher, {"svc": service_name.strip(), "limit": limit}).result_set
     episodes, seen = [], set()
     for r in res:
@@ -186,12 +177,7 @@ def find_similar_incidents(
 def write_memory_episode(episode: MemoryEpisodeModel, graph: Optional[Graph] = None) -> MemoryEpisodeModel:
     """Store or update a memory episode node and associate it with relevant incidents."""
     g = graph or get_graph()
-    cypher = (
-        "MERGE (m:MemoryEpisode {id: $id}) "
-        "SET m.summary = $summary, m.service = $service, m.outcome = $outcome, "
-        "m.runbook_step = $runbook_step, m.success = $success, m.timestamp = $timestamp "
-        "RETURN m.id, m.summary, m.service, m.outcome, m.runbook_step, m.success, m.timestamp"
-    )
+    cypher = "MERGE (m:MemoryEpisode {id: $id}) SET m.summary = $summary, m.service = $service, m.outcome = $outcome, m.runbook_step = $runbook_step, m.success = $success, m.timestamp = $timestamp RETURN m.id, m.summary, m.service, m.outcome, m.runbook_step, m.success, m.timestamp"
     res = g.query(cypher, episode.model_dump()).result_set[0]
     return MemoryEpisodeModel(id=str(res[0]), summary=str(res[1]), service=str(res[2]), outcome=str(res[3]), runbook_step=str(res[4]), success=bool(res[5]), timestamp=str(res[6]))
 
@@ -201,14 +187,7 @@ def get_incident_timeline(incident_id: str, graph: Optional[Graph] = None) -> Op
     if not incident_id or not incident_id.strip():
         return None
     g = graph or get_graph()
-    cypher = (
-        "MATCH (inc:Incident) WHERE inc.id = $inc_id "
-        "OPTIONAL MATCH (inc)-[:AFFECTS]->(s:Service) OPTIONAL MATCH (inc)-[:HAS_ACTION]->(act:Action) "
-        "OPTIONAL MATCH (inc)-[:FOLLOWS]->(rb:RunbookStep) "
-        "RETURN inc.id, coalesce(inc.title, inc.id), coalesce(s.name, 'Unknown'), "
-        "collect(DISTINCT {id: act.id, type: act.type, target: act.target, status: act.status, executed_at: act.executed_at}), "
-        "collect(DISTINCT {id: rb.id, name: rb.name, step_number: rb.step_number, status: rb.status, failure_reason: rb.failure_reason}) LIMIT 1"
-    )
+    cypher = "MATCH (inc:Incident) WHERE inc.id = $inc_id OPTIONAL MATCH (inc)-[:AFFECTS]->(s:Service) OPTIONAL MATCH (inc)-[:HAS_ACTION]->(act:Action) OPTIONAL MATCH (inc)-[:FOLLOWS]->(rb:RunbookStep) RETURN inc.id, coalesce(inc.title, inc.id), coalesce(s.name, 'Unknown'), collect(DISTINCT {id: act.id, type: act.type, target: act.target, status: act.status, executed_at: act.executed_at}), collect(DISTINCT {id: rb.id, name: rb.name, step_number: rb.step_number, status: rb.status, failure_reason: rb.failure_reason}) LIMIT 1"
     res = g.query(cypher, {"inc_id": incident_id.strip()}).result_set
     if not res:
         return None
@@ -237,10 +216,7 @@ def link_memory_episode(episode_id: str, service_name: str, incident_id: Optiona
 def record_incident_action(incident_id: str, action_type: str, target: str, status: str, log_line: str, timestamp: Optional[str] = None, graph: Optional[Graph] = None) -> str:
     """Persist an Action node with executed_at timestamp and attach it to an Incident in FalkorDB."""
     g, act_id, ts = graph or get_graph(), f"act-{uuid.uuid4().hex[:8]}", timestamp or datetime.now(timezone.utc).isoformat()
-    cypher = (
-        "MERGE (a:Action {id: $aid}) SET a.type = $type, a.target = $target, a.status = $status, a.log = $log, a.executed_at = $ts "
-        "WITH a MATCH (i:Incident) WHERE i.id = $iid OR i.id = ('inc-' + $iid) MERGE (i)-[:HAS_ACTION]->(a)"
-    )
+    cypher = "MERGE (a:Action {id: $aid}) SET a.type = $type, a.target = $target, a.status = $status, a.log = $log, a.executed_at = $ts WITH a MATCH (i:Incident) WHERE i.id = $iid OR i.id = ('inc-' + $iid) MERGE (i)-[:HAS_ACTION]->(a)"
     g.query(cypher, {"aid": act_id, "type": action_type, "target": target, "status": status, "log": log_line, "ts": ts, "iid": incident_id})
     return act_id
 
@@ -291,4 +267,26 @@ def get_cves_for_service(service_name: str, graph: Optional[Graph] = None) -> Li
     cypher = "MATCH (s:Service)-[:RUNS_ON]->(a:Asset)-[:HAS_VULN]->(v:Vulnerability) WHERE s.name = $svc OR s.id = $svc RETURN DISTINCT v.cve_id ORDER BY v.cve_id"
     res = (graph or get_graph()).query(cypher, {"svc": service_name.strip()}).result_set
     return [str(r[0]) for r in res] if res else []
+
+
+def validate_service_cve(service_name: str, cve_id: str, graph: Optional[Graph] = None) -> ServiceCveValidation:
+    """Verify that a service exists and that a CVE affects an asset running that service."""
+    if not service_name or not service_name.strip():
+        return ServiceCveValidation(valid=False, error="Service name must not be empty.")
+    if not cve_id or not cve_id.strip():
+        return ServiceCveValidation(valid=False, error="CVE ID must not be empty.")
+    g, svc, cve = graph or get_graph(), service_name.strip(), cve_id.strip()
+    cypher = "OPTIONAL MATCH (s:Service) WHERE s.name = $svc OR s.id = $svc WITH s OPTIONAL MATCH (v_any:Vulnerability) WHERE v_any.cve_id = $cve OR v_any.id = $cve WITH s, v_any OPTIONAL MATCH (s)-[:RUNS_ON]->(a:Asset)-[:HAS_VULN]->(v:Vulnerability) WHERE (v.cve_id = $cve OR v.id = $cve) RETURN count(s) > 0, count(v_any) > 0, count(a) > 0, collect(DISTINCT a.name)"
+    res = g.query(cypher, {"svc": svc, "cve": cve}).result_set
+    if not res:
+        return ServiceCveValidation(valid=False, error="Validation query returned no results.")
+    r = res[0]
+    service_exists, cve_exists, is_valid, assets = bool(r[0]), bool(r[1]), bool(r[2]), [str(x) for x in r[3] if x]
+    if not service_exists:
+        return ServiceCveValidation(valid=False, service_exists=False, cve_exists=cve_exists, error=f"Service '{svc}' does not exist in graph.")
+    if not cve_exists:
+        return ServiceCveValidation(valid=False, service_exists=True, cve_exists=False, error=f"CVE '{cve}' does not exist in graph.")
+    if not is_valid or not assets:
+        return ServiceCveValidation(valid=False, service_exists=True, cve_exists=True, error=f"Vulnerability '{cve}' is not associated with any asset running service '{svc}'.")
+    return ServiceCveValidation(valid=True, service_exists=True, cve_exists=True, affected_assets=assets, error=None)
 

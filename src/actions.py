@@ -41,6 +41,19 @@ def _get_timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _record_action_safely(
+    incident_id: Optional[str], action_type: str, target: str, status: str, log: str, timestamp: str
+) -> Optional[str]:
+    """Record action in graph database if available; fall back gracefully if offline."""
+    if not incident_id:
+        return None
+    try:
+        return record_incident_action(incident_id, action_type, target, status, log, timestamp=timestamp)
+    except Exception:
+        import uuid
+        return f"act-local-{uuid.uuid4().hex[:8]}"
+
+
 def isolate_host(
     asset: str, incident_id: Optional[str] = None, timeline: Optional[Timeline] = None
 ) -> ActionResult:
@@ -56,8 +69,7 @@ def isolate_host(
         details={"asset": asset, "incident_id": incident_id},
     )
     (timeline or default_timeline).add(result)
-    if incident_id:
-        result.details["action_id"] = record_incident_action(incident_id, "ISOLATE_HOST", asset, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "ISOLATE_HOST", asset, "SUCCESS", log_line, ts)
     return result
 
 
@@ -77,8 +89,7 @@ def open_ticket(
         details={"ticket": ticket_key, "service": service, "assignee": assignee, "summary": summary},
     )
     (timeline or default_timeline).add(result)
-    if incident_id:
-        result.details["action_id"] = record_incident_action(incident_id, "OPEN_TICKET", ticket_key, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "OPEN_TICKET", ticket_key, "SUCCESS", log_line, ts)
     return result
 
 
@@ -97,8 +108,7 @@ def page_on_call(
         details={"person": person, "service": service, "severity": severity},
     )
     (timeline or default_timeline).add(result)
-    if incident_id:
-        result.details["action_id"] = record_incident_action(incident_id, "PAGE_ONCALL", person, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "PAGE_ONCALL", person, "SUCCESS", log_line, ts)
     return result
 
 
@@ -117,7 +127,7 @@ def start_runbook_step(
         details={"step_name": step_name, "incident_id": incident_id},
     )
     (timeline or default_timeline).add(result)
-    result.details["action_id"] = record_incident_action(incident_id, "START_RUNBOOK_STEP", step_name, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "START_RUNBOOK_STEP", step_name, "SUCCESS", log_line, ts)
     return result
 
 
@@ -136,7 +146,7 @@ def switch_runbook_step(
         details={"from_step": from_step, "to_step": to_step, "reason": reason, "incident_id": incident_id},
     )
     (timeline or default_timeline).add(result)
-    result.details["action_id"] = record_incident_action(incident_id, "SWITCH_RUNBOOK_STEP", to_step, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "SWITCH_RUNBOOK_STEP", to_step, "SUCCESS", log_line, ts)
     return result
 
 
@@ -155,5 +165,5 @@ def post_incident_update(
         details={"incident_id": incident_id, "message": message},
     )
     (timeline or default_timeline).add(result)
-    result.details["action_id"] = record_incident_action(incident_id, "POST_UPDATE", incident_id, "SUCCESS", log_line, timestamp=ts)
+    result.details["action_id"] = _record_action_safely(incident_id, "POST_UPDATE", incident_id, "SUCCESS", log_line, ts)
     return result

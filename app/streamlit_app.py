@@ -39,7 +39,7 @@ top_c1, top_c2, top_c3 = st.columns([3, 2, 1])
 with top_c1:
     st.title("🛡️ Reachability: CVE Commander")
 with top_c2:
-    st.markdown("### `Track 01 primary · Track 02 memory`")
+    st.markdown("### `Structural Context · Episodic Memory`")
 with top_c3:
     if st.button("🔄 Reset Graph", help="Wipe and reload FalkorDB seed data"):
         with st.spinner("Resetting graph..."):
@@ -58,12 +58,17 @@ with col_control:
     services = get_all_services()
     selected_service = st.selectbox("Target Service", options=services, index=0 if services else 0)
 
-    # Dynamically scope CVEs to the chosen service
-    service_cves = get_cves_for_service(selected_service)
-    cves = service_cves if service_cves else get_all_cves()
-    selected_cve = st.selectbox("Target Vulnerability", options=cves, index=0 if cves else 0)
+    # Dynamically scope CVEs strictly to the chosen service
+    service_cves = get_cves_for_service(selected_service) if selected_service else []
+    if service_cves:
+        selected_cve = st.selectbox("Target Vulnerability", options=service_cves, index=0)
+        can_run = True
+    else:
+        st.warning(f"No vulnerabilities associated with service '{selected_service}'.")
+        selected_cve = st.text_input("Target Vulnerability (Manual / Test)", value="", placeholder="e.g. CVE-2024-3094")
+        can_run = bool(selected_cve.strip())
 
-    if st.button("🚀 Run Incident", type="primary", use_container_width=True):
+    if st.button("🚀 Run Incident", type="primary", use_container_width=True, disabled=not can_run):
         with st.spinner(f"Investigating {selected_service} ({selected_cve}) via autonomous agents..."):
             run_result: IncidentRun = run_incident(service=selected_service, cve=selected_cve)
             st.session_state["incident_run"] = run_result
@@ -73,7 +78,9 @@ with col_control:
         if run.status == "contained":
             st.success(f"Incident `{run.incident_id}` Contained")
         else:
-            st.error(f"Incident `{run.incident_id}`: Failed / Escalated")
+            st.error(f"Incident `{run.incident_id}`: Failed / Rejected")
+            if run.commander_result and run.commander_result.summary:
+                st.caption(run.commander_result.summary)
         st.markdown(f"**Service:** `{run.service}`")
         st.markdown(f"**CVE:** `{run.cve}`")
         st.markdown(f"**Status:** `{run.status.upper()}`")

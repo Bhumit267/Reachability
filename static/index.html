@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reachability — Autonomous Graph-Native Incident Command</title>
+  
+  <!-- SEO & Machine-Readable Meta (frontend-seo) -->
+  <meta name="description" content="Autonomous Graph-Native Incident Command & CVE Reachability Defense. Trace multi-hop attack paths to Crown Jewels, identify code impact, and isolate compromised assets in real time.">
+  <meta name="keywords" content="Reachability, CVE triage, attack paths, graph security, Neo4j, autonomous incident response, cyber defense">
+  <meta name="author" content="Reachability Security Architecture">
+  <link rel="canonical" href="http://localhost:8000/">
+  
+  <!-- OpenGraph -->
+  <meta property="og:title" content="Reachability — Autonomous Incident Command">
+  <meta property="og:description" content="Trace multi-hop attack paths from vulnerabilities to Crown Jewels with automated graph-backed containment.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="http://localhost:8000/">
+  <meta property="og:site_name" content="Reachability">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Reachability — Graph-Native Incident Command">
+  <meta name="twitter:description" content="Autonomous CVE reachability analysis and blast-radius mitigation.">
+
+  <!-- Schema.org JSON-LD -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Reachability Incident Command",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Linux, Windows, macOS",
+    "description": "Autonomous graph-native CVE reachability triage and automated containment engine.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <!-- Typography & Libraries -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="p-4 lg:p-6 text-slate-100">
+
+  <!-- Top Navigation & Operations HUD -->
+  <header class="flex flex-col md:flex-row md:items-center justify-between pb-6 mb-6 border-b border-slate-800 gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center shadow-lg shadow-cyan-950/50">
+        <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="m4.93 4.93 4.24 4.24"></path>
+          <path d="m14.83 9.17 4.24-4.24"></path>
+          <path d="m14.83 14.83 4.24 4.24"></path>
+          <path d="m9.17 14.83-4.24 4.24"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl font-extrabold tracking-tight text-white">REACHABILITY</h1>
+          <span class="badge badge-cyan font-mono text-[10px]">v2.0 // OPS DECK</span>
+        </div>
+        <p class="text-xs text-slate-400">Autonomous Graph-Native Incident Command & Attack Path Defense</p>
+      </div>
+    </div>
+
+    <!-- Live System Indicators & Scenario Presets -->
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-800 text-xs">
+        <span id="backend-status-dot" class="pulse-dot online"></span>
+        <span id="backend-status-text" class="font-mono text-slate-300">Neo4j Graph Engine</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-lg border border-slate-800 text-xs font-medium">
+        <span class="px-2 text-slate-400 text-[11px]">Demo Scenarios:</span>
+        <button onclick="loadScenario('payments-api', 'CVE-2024-3094')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-cyan-950 hover:text-cyan-300 transition text-[11px] font-mono">XZ Backdoor (Critical)</button>
+        <button onclick="loadScenario('auth-service', 'CVE-2024-21626')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-amber-950 hover:text-amber-300 transition text-[11px] font-mono">runc Escape</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Threat Metrics Summary Ribbon -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="panel p-4">
+      <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Target Service</span>
+        <span id="badge-target-tier" class="badge badge-cyan text-[10px]">TIER-1</span>
+      </div>
+      <div id="stat-target-service" class="text-lg font-bold text-white font-mono truncate">payments-api</div>
+      <div id="stat-target-lang" class="text-xs text-slate-400 mt-0.5">Python // K8s Cluster Node</div>
+    </div>
+
+    <div class="panel p-4">
+      <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Active Vulnerability</span>
+        <span id="badge-cve-severity" class="badge badge-critical text-[10px]">CVSS 10.0</span>
+      </div>
+      <div id="stat-active-cve" class="text-lg font-bold text-red-400 font-mono truncate">CVE-2024-3094</div>
+      <div class="text-xs text-slate-400 mt-0.5 truncate">XZ Utils Pre-auth RCE</div>
+    </div>
+
+    <div class="panel p-4">
+      <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Crown Jewels at Risk</span>
+        <span id="badge-reachability" class="badge badge-critical text-[10px]">REACHABLE</span>
+      </div>
+      <div id="stat-crown-jewel" class="text-lg font-bold text-amber-300 font-mono truncate">PaymentLedger</div>
+      <div id="stat-hop-count" class="text-xs text-slate-400 mt-0.5">2 Hops // Direct Network & IAM</div>
+    </div>
+
+    <div class="panel p-4">
+      <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Containment Posture</span>
+        <span id="stat-containment-badge" class="badge badge-amber text-[10px]">READY</span>
+      </div>
+      <div id="stat-containment-status" class="text-lg font-bold text-emerald-400 font-mono">STANDBY</div>
+      <div class="text-xs text-slate-400 mt-0.5">Automated Runbook Armed</div>
+    </div>
+  </div>
+
+  <!-- Primary Operations Workspace -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT DECK: Service & Vulnerability Radar (3 cols) -->
+    <div class="lg:col-span-3 space-y-6">
+      
+      <!-- Protected Services Selector -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+            Target Service
+          </span>
+        </div>
+        <div class="panel-body space-y-3">
+          <label class="text-xs text-slate-400 font-medium">Select Production Service:</label>
+          <select id="service-select" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 text-sm focus:outline-none focus:border-cyan-400 font-mono" onchange="onServiceChanged()">
+            <option value="payments-api">payments-api (Tier-1)</option>
+            <option value="auth-service">auth-service (Tier-1)</option>
+            <option value="billing-worker">billing-worker (Tier-1)</option>
+            <option value="order-processor">order-processor (Tier-1)</option>
+            <option value="shipping-gateway">shipping-gateway (Tier-2)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Vulnerability Exposure Radar -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg class="w-4 h-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+            Vulnerability Radar
+          </span>
+          <span id="vuln-count-badge" class="badge badge-critical text-[10px]">2 DETECTED</span>
+        </div>
+        <div class="panel-body p-2 space-y-2" id="vulnerabilities-list">
+          <!-- Dynamically populated CVE cards -->
+        </div>
+      </div>
+
+      <!-- Quick Triage Action -->
+      <button onclick="triggerInvestigation()" class="w-full btn-cyber text-sm py-3">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        Triage Blast Radius
+      </button>
+
+    </div>
+
+    <!-- CENTER DECK: Interactive Attack Topology Canvas (5 cols) -->
+    <div class="lg:col-span-5 space-y-6">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+            Interactive Attack Topology
+          </span>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-slate-400 font-mono">DRAG & ZOOM NODES</span>
+            <button onclick="resetCanvasView()" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded text-slate-300 font-mono">Reset</button>
+          </div>
+        </div>
+        <div class="panel-body p-2 relative">
+          <!-- Canvas with force layout -->
+          <canvas id="topology-canvas"></canvas>
+
+          <!-- Floating Attack Path Info Pill -->
+          <div class="absolute bottom-4 left-4 right-4 bg-slate-950/90 border border-slate-800 p-3 rounded-lg backdrop-blur-md">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+              <span>Verified Traversal Path</span>
+              <span class="text-red-400 font-mono text-[10px]">THREAT VECTOR ACTIVE</span>
+            </div>
+            <div id="path-readable-text" class="text-xs font-mono text-cyan-300 truncate">
+              payments-api → RUNS_ON → k8s-node-01 → REACHES → PaymentLedger
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Node Inspection Card -->
+      <div class="panel p-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
+          <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>
+          Node Telemetry & Security Context
+        </div>
+        <div id="node-inspector-details" class="text-xs text-slate-300 font-mono bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+          Click any node on the graph canvas to inspect its IAM permissions, IP routing, and blast radius.
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT DECK: Code Impact & Autonomous Containment (4 cols) -->
+    <div class="lg:col-span-4 space-y-6">
+      
+      <!-- Code Blast Radius & Git Blame -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg class="w-4 h-4 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6a9 9 0 0 1-9 9"/><line x1="6" x2="6" y1="9" y2="21"/></svg>
+            Code Blast Radius & Ownership
+          </span>
+        </div>
+        <div class="panel-body space-y-3 text-xs">
+          <div>
+            <span class="text-slate-400 font-semibold block mb-0.5">Repository:</span>
+            <span id="code-repo" class="font-mono text-cyan-300">github.com/enterprise/payments-api</span>
+          </div>
+          <div>
+            <span class="text-slate-400 font-semibold block mb-0.5">Vulnerable Code Files:</span>
+            <ul id="code-files" class="font-mono text-slate-300 list-disc list-inside space-y-0.5">
+              <li>src/transport/crypto.py</li>
+              <li>src/auth/jwt_validator.py</li>
+            </ul>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+            <div>
+              <span class="text-slate-400 block text-[11px]">Service Owner:</span>
+              <span id="code-owner" class="font-bold text-white">Payments Core</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block text-[11px]">On-Call Engineer:</span>
+              <span id="code-oncall" class="font-bold text-emerald-300">Sarah Chen</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Autonomous Threat Containment Console -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">
+            <svg class="w-4 h-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Active Incident Command
+          </span>
+          <span id="active-incident-id" class="font-mono text-[11px] text-slate-400">INC-READY</span>
+        </div>
+        <div class="panel-body space-y-3">
+          <button id="btn-execute-containment" onclick="triggerContainment()" class="w-full btn-cyber btn-contain text-sm py-3">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            ⚡ Execute Autonomous Containment
+          </button>
+
+          <!-- Live Terminal Window -->
+          <div class="terminal-window" id="containment-terminal">
+            <div class="terminal-line">
+              <span class="terminal-timestamp">[00:00:00]</span>
+              <span class="terminal-action">Reachability Incident Engine initialized. Ready to contain.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Institutional Memory Episode Card -->
+      <div class="panel p-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M12 2a10 10 0 0 1 10 10h-10V2z"/></svg>
+            Institutional Memory
+          </span>
+          <span class="badge badge-cyan text-[10px]">HISTORICAL MATCH</span>
+        </div>
+        <div id="memory-episode-card" class="text-xs text-slate-300 font-mono bg-slate-900/60 p-3 rounded-lg border border-slate-800 space-y-1">
+          <div class="text-emerald-400 font-bold">Past Incident: MEM-EP-PREV-001</div>
+          <div class="text-slate-400 text-[11px]">XZ lateral movement attempt resolved via IAM revocation & network egress cut.</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Application Logic -->
+  <script src="/static/app.js"></script>
+</body>
+</html>

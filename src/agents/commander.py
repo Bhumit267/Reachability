@@ -166,11 +166,15 @@ class CommanderAgent(BaseAgent):
                 success=False,
             )
 
-        if code_impact.path:
+        if code_impact.code_path:
+            cited_graph_paths.append(code_impact.code_path)
+        if code_impact.ownership_path:
+            cited_graph_paths.append(code_impact.ownership_path)
+        elif code_impact.path and code_impact.path not in cited_graph_paths:
             cited_graph_paths.append(code_impact.path)
 
-        owner_name = code_impact.owner
-        oncall_contact = code_impact.on_call
+        owner_name = code_impact.owner or (owner_info.owner_name if owner_info else "Unassigned")
+        oncall_contact = code_impact.on_call or (owner_info.oncall_name if owner_info else "Unassigned")
 
         # Step 3: Historical memory recall for default runbook procedure
         default_candidate_step = "Apply strict WAF ingress drop rule"

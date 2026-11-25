@@ -8,6 +8,7 @@ from src.models import (
     IncidentTimeline,
     MemoryEpisodeModel,
     OwnerOnCall,
+    ServiceCveValidation,
     ServiceModel,
 )
 from src.queries import (
@@ -19,6 +20,7 @@ from src.queries import (
     get_owners_and_oncall,
     get_service,
     rank_cves_by_reachability,
+    validate_service_cve,
     write_memory_episode,
 )
 
@@ -77,7 +79,7 @@ def test_get_affected_assets() -> None:
 
 
 def test_get_code_impact() -> None:
-    """Verify get_code_impact maps service to repo, files, functions, owner, and on-call."""
+    """Verify get_code_impact returns separate, authentic code and ownership paths."""
     impact = get_code_impact("payments-api")
     assert impact is not None
     assert isinstance(impact, CodeImpact)
@@ -87,6 +89,97 @@ def test_get_code_impact() -> None:
     assert "process_payment" in impact.functions
     assert impact.owner == "Alice Smith"
     assert impact.on_call == "Payments On-Call Primary"
+
+    # Verify code_path follows real graph topology (Service -> Repo -> File -> Function)
+    assert impact.code_path is not None
+    assert impact.code_path.nodes == ["payments-api", "payments-api-service", "src/payment_handler.py", "process_payment"]
+    assert impact.code_path.edges == ["HAS_REPO", "CONTAINS", "DEFINES"]
+    assert "payments-api -[:HAS_REPO]-> payments-api-service -[:CONTAINS]-> src/payment_handler.py -[:DEFINES]-> process_payment" in impact.code_path.readable
+    assert "Alice Smith" not in impact.code_path.nodes
+    assert "OWNED_BY" not in impact.code_path.edges
+
+    # Verify ownership_path follows real graph topology (Service -> Owner -> OnCall)
+    assert impact.ownership_path is not None
+    assert impact.ownership_path.nodes == ["payments-api", "Alice Smith", "Payments On-Call Primary"]
+    assert impact.ownership_path.edges == ["OWNED_BY", "ON_CALL"]
+    assert "payments-api -[:OWNED_BY]-> Alice Smith -[:ON_CALL]-> Payments On-Call Primary" in impact.ownership_path.readable
+    assert "src/payment_handler.py" not in impact.ownership_path.nodes
+    assert "DEFINES" not in impact.ownership_path.edges
+
+    # Ensure backwards compatible path points to code_path
+    assert impact.path == impact.code_path
+
+
+def test_get_code_impact_missing_owner() -> None:
+    """Verify get_code_impact handles missing owner without inventing placeholder values."""
+    from src.db import get_graph
+    g = get_graph()
+    g.query(
+        "MERGE (s:Service {id: 'svc-test-no-owner', name: 'test-no-owner'}) "
+        "MERGE (r:Repo {id: 'repo-test-no-owner', name: 'repo-test-no-owner'}) "
+        "MERGE (f:File {id: 'file-test-no-owner', path: 'test_main.py'}) "
+        "MERGE (fn:Function {id: 'fn-test-no-owner', name: 'test_run'}) "
+        "MERGE (s)-[:HAS_REPO]->(r) MERGE (r)-[:CONTAINS]->(f) MERGE (f)-[:DEFINES]->(fn)"
+    )
+    try:
+        impact = get_code_impact("test-no-owner")
+        assert impact is not None
+        assert impact.service == "test-no-owner"
+        assert impact.repo == "repo-test-no-owner"
+        assert impact.files == ["test_main.py"]
+        assert impact.functions == ["test_run"]
+        assert impact.code_path is not None
+        assert impact.owner is None
+        assert impact.on_call is None
+        assert impact.ownership_path is None
+    finally:
+        g.query("MATCH (s:Service {id: 'svc-test-no-owner'}) DETACH DELETE s")
+        g.query("MATCH (r:Repo {id: 'repo-test-no-owner'}) DETACH DELETE r")
+        g.query("MATCH (f:File {id: 'file-test-no-owner'}) DETACH DELETE f")
+        g.query("MATCH (fn:Function {id: 'fn-test-no-owner'}) DETACH DELETE fn")
+
+
+def test_get_code_impact_missing_functions() -> None:
+    """Verify get_code_impact handles repo/files with no declared functions without fabricating nodes."""
+    from src.db import get_graph
+    g = get_graph()
+    g.query(
+        "MERGE (s:Service {id: 'svc-test-no-fn', name: 'test-no-fn'}) "
+        "MERGE (r:Repo {id: 'repo-test-no-fn', name: 'repo-test-no-fn'}) "
+        "MERGE (f:File {id: 'file-test-no-fn', path: 'config.yaml'}) "
+        "MERGE (s)-[:HAS_REPO]->(r) MERGE (r)-[:CONTAINS]->(f)"
+    )
+    try:
+        impact = get_code_impact("test-no-fn")
+        assert impact is not None
+        assert impact.service == "test-no-fn"
+        assert impact.repo == "repo-test-no-fn"
+        assert impact.files == ["config.yaml"]
+        assert impact.functions == []
+        assert impact.code_path is not None
+        assert impact.code_path.nodes == ["test-no-fn", "repo-test-no-fn", "config.yaml"]
+        assert impact.code_path.edges == ["HAS_REPO", "CONTAINS"]
+        assert "DEFINES" not in impact.code_path.edges
+    finally:
+        g.query("MATCH (s:Service {id: 'svc-test-no-fn'}) DETACH DELETE s")
+        g.query("MATCH (r:Repo {id: 'repo-test-no-fn'}) DETACH DELETE r")
+        g.query("MATCH (f:File {id: 'file-test-no-fn'}) DETACH DELETE f")
+
+
+def test_get_code_impact_missing_repo() -> None:
+    """Verify get_code_impact handles service without repository (owner only) without inventing values."""
+    impact = get_code_impact("shipping-gateway")
+    assert impact is not None
+    assert impact.service == "shipping-gateway"
+    assert impact.repo is None
+    assert impact.files == []
+    assert impact.functions == []
+    assert impact.code_path is None
+    assert impact.owner == "Eve Jackson"
+    assert impact.on_call == "Infra SRE On-Call Primary"
+    assert impact.ownership_path is not None
+    assert impact.ownership_path.nodes == ["shipping-gateway", "Eve Jackson", "Infra SRE On-Call Primary"]
+    assert impact.ownership_path.edges == ["OWNED_BY", "ON_CALL"]
 
 
 def test_get_owners_and_oncall() -> None:

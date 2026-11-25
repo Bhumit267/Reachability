@@ -1,12 +1,16 @@
 services:
-  falkordb:
-    image: falkordb/falkordb:latest
-    container_name: cve-commander-falkordb
+  neo4j:
+    image: neo4j:5.26.0-community
+    container_name: reachability-neo4j
     ports:
-      - "6379:6379"
+      - "7474:7474"  # Neo4j Browser Web UI
+      - "7687:7687"  # Bolt protocol
+    environment:
+      - NEO4J_AUTH=neo4j/reachability123
+      - NEO4J_PLUGINS=["apoc"]
     volumes:
-      - falkordb_data:/var/lib/falkordb/data
+      - neo4j_data:/data
     restart: unless-stopped
 
 volumes:
-  falkordb_data:
+  neo4j_data:

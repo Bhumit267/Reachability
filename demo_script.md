@@ -45,7 +45,7 @@
   - Highlight Action 4: `SWITCH_RUNBOOK_STEP`.
   - Expand the Memory Callout showing episode `mem-ep-payments-01`.
 - **Spoken Words:**
-  > "Here is the key innovation in Track 02: **Agent Memory**.
+  > "Here is the key innovation: **Agent Episodic Memory**.
   > Normally, the standard runbook instructs the agent to apply a strict WAF ingress drop rule.
   > But before taking action, our Commander queried `recall_for_decision` in FalkorDB. The graph traversed past incident episodes and warned the agent: in past episode `mem-ep-payments-01`, dropping ingress traffic broke merchant webhooks and caused an outage.
   > Because of this graph memory, the Commander dynamically switched runbook steps to `VPC Security Group Egress Lockdown`.

@@ -1,17 +1,15 @@
-"""Database schema management, constraints, seed data loader, and graph inspection."""
+"""Database schema management, constraints, seed data loader, and graph inspection for Neo4j."""
 
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
-from falkordb import Graph
-from redis.exceptions import ResponseError
 
 # Allow direct script execution as well as module execution
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from src.db import get_graph
+from src.db import Graph, get_graph
 
 NODE_KEYS: Dict[str, str] = {
     "Service": "id",
@@ -33,12 +31,12 @@ NODE_KEYS: Dict[str, str] = {
 
 
 def create_constraints(graph: Optional[Graph] = None) -> None:
-    """Create uniqueness constraints for all primary graph node keys."""
+    """Create uniqueness constraints for all primary graph node keys in Neo4j."""
     g = graph or get_graph()
     for label, prop in NODE_KEYS.items():
         try:
-            g.create_node_unique_constraint(label, prop)
-        except ResponseError as exc:
+            g.query(f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:{label}) REQUIRE n.{prop} IS UNIQUE")
+        except Exception as exc:
             if "already exists" not in str(exc).lower():
                 raise
 
@@ -80,13 +78,7 @@ def load_seed(seed_path: Optional[str] = None, graph: Optional[Graph] = None) ->
 def reset_graph(seed_path: Optional[str] = None, graph: Optional[Graph] = None) -> None:
     """Wipe the graph database completely, reapply constraints, and reload seed data."""
     g = graph or get_graph()
-    try:
-        g.delete()
-    except ResponseError as exc:
-        err = str(exc).lower()
-        if "empty key" not in err and "not exist" not in err:
-            raise
-
+    g.delete()
     create_constraints(g)
     load_seed(seed_path=seed_path, graph=g)
 
@@ -97,10 +89,10 @@ def summary(graph: Optional[Graph] = None) -> Dict[str, Dict[str, int]]:
     counts: Dict[str, Dict[str, int]] = {"nodes": {}, "edges": {}}
 
     print("=" * 48)
-    print("         FALKORDB GRAPH SCHEMA SUMMARY          ")
+    print("          NEO4J GRAPH SCHEMA SUMMARY           ")
     print("=" * 48)
 
-    labels_res = g.query("CALL db.labels() YIELD label").result_set
+    labels_res = g.query("CALL db.labels() YIELD label RETURN label").result_set
     labels = sorted([row[0] for row in labels_res])
     print("\n--- NODE COUNTS BY LABEL ---")
     for label in labels:
@@ -109,7 +101,7 @@ def summary(graph: Optional[Graph] = None) -> Dict[str, Dict[str, int]]:
         counts["nodes"][label] = node_count
         print(f"  {label:<16}: {node_count}")
 
-    rel_res = g.query("CALL db.relationshipTypes() YIELD relationshipType").result_set
+    rel_res = g.query("CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType").result_set
     rel_types = sorted([row[0] for row in rel_res])
     print("\n--- EDGE COUNTS BY TYPE ---")
     for rel_type in rel_types:

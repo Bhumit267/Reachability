@@ -32,18 +32,36 @@ class CveAssessment(BaseModel):
     )
     rank_reason: str = Field(..., description="Explanation of why this CVE received this priority")
 
+class ServiceCveValidation(BaseModel):
+    """Validation outcome for a service and CVE pairing against graph topology."""
+
+    valid: bool = Field(..., description="Whether the CVE affects an asset hosting the service")
+    service_exists: bool = Field(default=False, description="Whether the service node exists")
+    cve_exists: bool = Field(default=False, description="Whether the CVE exists in the vulnerability catalog")
+    affected_assets: List[str] = Field(default_factory=list, description="Assets running the service affected by the CVE")
+    error: Optional[str] = Field(default=None, description="Rejection reason if validation failed")
+
+    def __bool__(self) -> bool:
+        return self.valid
+
 
 class CodeImpact(BaseModel):
     """Code exposure and ownership mapping for a vulnerable service."""
 
     service: str = Field(..., description="Name of the vulnerable service")
-    repo: str = Field(..., description="Repository containing service code")
+    repo: Optional[str] = Field(default=None, description="Repository containing service code")
     files: List[str] = Field(default_factory=list, description="Exposed code files")
     functions: List[str] = Field(default_factory=list, description="Exposed code functions")
-    owner: str = Field(..., description="Lead engineer or owner of the service")
-    on_call: str = Field(..., description="Active on-call engineer or rotation")
+    owner: Optional[str] = Field(default=None, description="Lead engineer or owner of the service")
+    on_call: Optional[str] = Field(default=None, description="Active on-call engineer or rotation")
+    code_path: Optional[GraphPath] = Field(
+        default=None, description="Graph path connecting service to code repository, files, and functions"
+    )
+    ownership_path: Optional[GraphPath] = Field(
+        default=None, description="Graph path connecting service to lead owner and on-call engineer"
+    )
     path: Optional[GraphPath] = Field(
-        default=None, description="Graph path connecting service to code and ownership"
+        default=None, description="Primary graph path for backwards compatibility"
     )
 
 
@@ -116,6 +134,7 @@ class AgentResult(BaseModel):
     success: bool = Field(default=True, description="Whether execution succeeded with valid graph path")
     answer: str = Field(..., description="Final response or decision")
     graph_path: Optional[GraphPath] = Field(default=None, description="Cypher-derived graph path justifying decision")
+    graph_paths: List[GraphPath] = Field(default_factory=list, description="All Cypher-derived graph paths justifying decision")
     tool_calls: List[dict] = Field(default_factory=list, description="Chronological log of tool calls")
     raw: dict = Field(default_factory=dict, description="Raw LLM payload or internal metadata")
 

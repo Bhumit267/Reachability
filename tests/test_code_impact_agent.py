@@ -52,7 +52,8 @@ def test_code_impact_agent_mock_execution() -> None:
     assert isinstance(result.graph_path, GraphPath)
     assert "payment_handler.py" in result.graph_path.readable
     assert "process_payment" in result.graph_path.readable
-    assert "Alice Smith" in result.graph_path.readable
+    assert len(result.graph_paths) >= 2
+    assert any("Alice Smith" in p.readable for p in result.graph_paths)
 
 
 def test_code_impact_agent_live_execution() -> None:

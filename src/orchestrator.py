@@ -9,7 +9,13 @@ from src.agents.code_impact_agent import CodeImpactAgent
 from src.agents.commander import CommanderAgent
 from src.agents.security_agent import SecurityAgent
 from src.models import AgentResult, CommanderResult, GraphPath, IncidentRun
-from src.queries import attach_incident_action, close_incident, create_incident, get_cves_for_service
+from src.queries import (
+    attach_incident_action,
+    close_incident,
+    create_incident,
+    get_cves_for_service,
+    validate_service_cve,
+)
 
 
 def run_incident(
@@ -20,21 +26,46 @@ def run_incident(
     commander_agent: Optional[CommanderAgent] = None,
 ) -> IncidentRun:
     """Coordinate the end-to-end multi-agent response for a critical service CVE."""
+    # Step 0: Validate service and CVE against graph topology before creating an incident
+    validation = validate_service_cve(service, cve)
+    if not validation.valid:
+        err_msg = f"Validation Error: {validation.error}"
+        err_res = AgentResult(
+            success=False,
+            answer=err_msg,
+            graph_path=None,
+            graph_paths=[],
+            tool_calls=[],
+            raw={"error": "INVALID_SERVICE_CVE_PAIR", "details": validation.model_dump()},
+        )
+        cmd_err = CommanderResult(
+            incident_id="uncreated",
+            service=service,
+            cve=cve,
+            summary=err_msg,
+            action_timeline=[],
+            graph_paths=[],
+            memory_influence="None: response aborted before incident creation due to validation failure.",
+            episode_id=None,
+            success=False,
+        )
+        return IncidentRun(
+            incident_id="uncreated",
+            service=service,
+            cve=cve,
+            blast_radius=err_res,
+            code_impact=err_res,
+            commander_result=cmd_err,
+            timeline=[],
+            status="failed",
+            memory_written=None,
+            all_graph_paths=[],
+        )
+
     incident_id = f"inc-{uuid.uuid4().hex[:8]}"
 
     # Step 1: Create Incident node in graph with status = 'open'
     create_incident(incident_id=incident_id, service_name=service, cve=cve)
-
-    # Validate that the selected CVE affects an asset hosting this service
-    applicable_cves = get_cves_for_service(service)
-    if applicable_cves and cve not in applicable_cves:
-        close_incident(incident_id=incident_id, status="failed")
-        err_msg = f"Validation Error: {cve} is not present on any asset running '{service}'."
-        err_res = AgentResult(success=False, answer=err_msg, graph_path=None, tool_calls=[], raw={"error": "CVE_SERVICE_MISMATCH"})
-        cmd_err = CommanderResult(incident_id=incident_id, service=service, cve=cve, summary=err_msg, action_timeline=[], graph_paths=[], memory_influence="None", episode_id=None, success=False)
-        return IncidentRun(
-            incident_id=incident_id, service=service, cve=cve, blast_radius=err_res, code_impact=err_res, commander_result=cmd_err, timeline=[], status="failed", memory_written=None, all_graph_paths=[]
-        )
 
     # Step 2: Run security blast-radius agent (with exception handling)
     try:
@@ -116,7 +147,7 @@ def run_incident(
 
     for path in (
         ([blast_radius.graph_path] if blast_radius.graph_path else [])
-        + ([code_impact.graph_path] if code_impact.graph_path else [])
+        + (code_impact.graph_paths if code_impact.graph_paths else ([code_impact.graph_path] if code_impact.graph_path else []))
         + commander_result.graph_paths
     ):
         if path.readable not in seen_readable:

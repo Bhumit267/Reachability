@@ -1,6 +1,6 @@
 // ==========================================
 // SEED DATA FOR CVE COMMANDER
-// Track 01 & 02 Graph Context & Memory
+// Structural Graph Context & Episodic Memory
 // ==========================================
 
 // --- 1. SERVICES (10 Services) ---

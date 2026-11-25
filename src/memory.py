@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from falkordb import Graph
+from src.db import Graph
 
 from src.models import MemoryEpisodeModel
 from src.queries import find_similar_incidents, link_memory_episode, write_memory_episode
