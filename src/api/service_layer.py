@@ -6,6 +6,7 @@ import uuid
 
 from src.db import ping, get_graph
 import src.queries as queries
+from src.reachability_core import IS_RUST_CORE_LOADED, build_graph_from_topology
 from src.orchestrator import run_incident, validate_service_cve
 from src.agents.security_agent import SecurityAgent
 from src.agents.code_impact_agent import CodeImpactAgent
@@ -54,6 +55,7 @@ class ReachabilityService:
     """Orchestrates graph-native security analysis and containment with fallback resilience."""
 
     def __init__(self) -> None:
+        self.graph_engine = build_graph_from_topology(SEED_TOPOLOGY)
         self._memory_episodes: List[Dict[str, Any]] = [
             {
                 "id": "mem-ep-prev-001",
@@ -73,6 +75,8 @@ class ReachabilityService:
         return {
             "status": "healthy",
             "neo4j_connected": online,
+            "rust_core_active": IS_RUST_CORE_LOADED,
+            "graph_engine": "Rust (PyO3 native extension)" if IS_RUST_CORE_LOADED else "Python Bridge (petgraph-compatible fallback)",
             "backend_mode": "live-neo4j" if online else "simulated-graph",
             "timestamp": datetime.now(timezone.utc).isoformat()
         }
@@ -159,28 +163,22 @@ class ReachabilityService:
             except Exception:
                 pass
 
-        if "payments" in service_name:
+        # High-performance ReachabilityCore graph traversal
+        target_id = f"svc-{service_name}" if not service_name.startswith("svc-") else service_name
+        paths = self.graph_engine.find_attack_paths(target_id)
+        if paths:
             return [
                 {
                     "path": {
-                        "nodes": ["payments-api", "k8s-node-payments-prod-01", "PaymentLedger"],
-                        "edges": ["RUNS_ON", "REACHES"],
-                        "readable": "payments-api -> RUNS_ON -> k8s-node-payments-prod-01 -> REACHES -> PaymentLedger"
+                        "nodes": p.nodes,
+                        "edges": p.edges,
+                        "readable": p.readable
                     },
-                    "crown_jewel": "PaymentLedger",
-                    "hops": 2,
-                    "risk_score": 10.0
-                },
-                {
-                    "path": {
-                        "nodes": ["payments-api", "k8s-node-payments-prod-01", "arn:aws:iam::role/payments-prod", "rds:Connect", "CustomerPIIStore"],
-                        "edges": ["RUNS_ON", "USES_IDENTITY", "HAS_PERMISSION", "GRANTS_ACCESS_TO"],
-                        "readable": "payments-api -> RUNS_ON -> k8s-node-payments-prod-01 -> USES_IDENTITY -> role -> HAS_PERMISSION -> rds:Connect -> GRANTS_ACCESS_TO -> CustomerPIIStore"
-                    },
-                    "crown_jewel": "CustomerPIIStore",
-                    "hops": 4,
-                    "risk_score": 7.0
+                    "crown_jewel": p.crown_jewel,
+                    "hops": p.hops,
+                    "risk_score": p.risk_score
                 }
+                for p in paths
             ]
         return []
 

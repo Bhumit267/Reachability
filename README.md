@@ -35,15 +35,16 @@ Modern AI agents for SecOps and DevOps suffer from two critical flaws:
 +--------+--------+   +--------+--------+   +--------+--------+
          |                     |                     |
          +---------------------+---------------------+
-                               |  Grounded Cypher Tools
-                               v
-+-------------------------------------------------------------+
-|                       Neo4j Graph                           |
-|   +-----------------------+     +-----------------------+   |
-|   |  Structural Context   |     |    Episodic Memory    |   |
-|   |  (Topology/IAM/Code)  |     |   (Past Incidents)    |   |
-|   +-----------------------+     +-----------------------+   |
-+-------------------------------------------------------------+
+                               |
+             +-----------------+-----------------+
+             |                                   |
+             v                                   v
++-----------------------------+     +-----------------------------+
+|    ReachabilityCore (Rust)  |     |         Neo4j Graph         |
+|   (PyO3 + petgraph Engine)  |     |  (Topology / IAM / Memory)  |
+|   - Microsecond Path Search |     |  - Grounded Cypher Queries  |
+|   - In-Memory Blast Radius  |     |  - Persistent State & Audit |
++-----------------------------+     +-----------------------------+
 ```
 
 ---
