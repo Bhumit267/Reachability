@@ -1,36 +1,99 @@
-"""Pydantic data models for graph queries, attack paths, and agent communication."""
+"""Pydantic data models for graph queries, attack paths, provenance, and agent communication."""
 
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
+
+from src.provenance import (
+    ConflictRecord,
+    FreshnessAssessment,
+    FreshnessStatus,
+    ProvenanceRecord,
+)
+from src.risk import RiskAssessment
 
 
 class GraphPath(BaseModel):
     """Sequence of node and edge identifiers representing a path in the graph."""
 
     nodes: List[str] = Field(default_factory=list, description="Ordered list of node names or IDs")
+    node_ids: List[str] = Field(default_factory=list, description="Ordered canonical node IDs when available")
     edges: List[str] = Field(default_factory=list, description="Ordered list of edge relationship types")
     readable: str = Field(..., description="Human-readable representation of the graph path")
+
+
+class ReachabilityStatus(BaseModel):
+    """Explicit separation between graph connectivity and independently verified real-world reachability."""
+
+    graph_reachable: bool = Field(default=False, description="True if a path exists in the modeled graph")
+    network_verified: bool = Field(
+        default=False, description="True only if actual network connectivity was independently verified and fresh"
+    )
+    exploitability_verified: bool = Field(
+        default=False, description="True only if real-world exploitability was independently verified and fresh"
+    )
+
+
+class RelationshipEvidence(BaseModel):
+    """Evidence, provenance, and freshness metadata for a single hop in an attack path."""
+
+    source_node: str = Field(..., description="Source node display name or ID")
+    source_id: Optional[str] = Field(default=None, description="Canonical source node ID")
+    source_label: str = Field(default="Node", description="Graph label of source node")
+    relationship: str = Field(..., description="Relationship type connecting source to target")
+    target_node: str = Field(..., description="Target node display name or ID")
+    target_id: Optional[str] = Field(default=None, description="Canonical target node ID")
+    target_label: str = Field(default="Node", description="Graph label of target node")
+    provenance: ProvenanceRecord = Field(default_factory=ProvenanceRecord)
+    freshness: FreshnessAssessment = Field(default_factory=FreshnessAssessment)
+    details: Dict[str, Any] = Field(default_factory=dict, description="Domain properties on the edge (e.g. port, protocol)")
 
 
 class AttackPath(BaseModel):
     """Attack trajectory from an exposed service or asset to a critical Crown Jewel."""
 
+    finding_id: str = Field(default="finding-unidentified", description="Deterministic finding identifier")
+    service: str = Field(default="", description="Starting service name")
+    asset: Optional[str] = Field(default=None, description="Exposed hosting asset involved in the path")
+    vulnerability: Optional[str] = Field(default=None, description="Vulnerability CVE ID scoped to the path")
+    target: str = Field(default="", description="Target crown jewel asset")
     path: GraphPath = Field(..., description="Traversed graph path")
     crown_jewel: str = Field(..., description="Target crown jewel asset")
     hops: int = Field(..., ge=1, description="Number of hops in the path")
-    risk_score: float = Field(..., ge=0.0, le=10.0, description="Computed risk score (0-10)")
+    risk_score: float = Field(default=0.0, ge=0.0, le=10.0, description="Numeric risk score (0-10) for compatibility")
+    reachability: ReachabilityStatus = Field(default_factory=ReachabilityStatus)
+    evidence: List[RelationshipEvidence] = Field(default_factory=list, description="Ordered per-hop provenance evidence")
+    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Aggregate evidence confidence or null")
+    freshness: FreshnessStatus = Field(default="unknown", description="Aggregate path freshness status")
+    freshness_details: Optional[FreshnessAssessment] = Field(default=None)
+    conflicts: List[ConflictRecord] = Field(default_factory=list)
+    risk: RiskAssessment = Field(default_factory=RiskAssessment)
+    assumptions: List[str] = Field(default_factory=list, description="Modeling assumptions behind this path")
+    limitations: List[str] = Field(default_factory=list, description="Known evidence gaps and verification limitations")
+    explanation: str = Field(default="", description="Plain-language explanation of why the path was returned")
 
 
 class CveAssessment(BaseModel):
     """Vulnerability assessment ranked by reachability to crown jewels."""
 
     cve: str = Field(..., description="CVE identifier")
+    cve_id: Optional[str] = Field(default=None, description="Alias of cve for frontend compatibility")
+    title: str = Field(default="", description="Vulnerability title")
     severity: str = Field(..., description="Vulnerability severity level")
+    cvss: Optional[float] = Field(default=None, ge=0.0, le=10.0, description="Base CVSS reference score")
     affected_assets: List[str] = Field(default_factory=list, description="Assets running the vulnerable software")
+    asset_id: Optional[str] = Field(default=None, description="Primary affected asset ID or name")
     reachable_crown_jewels: List[str] = Field(
         default_factory=list, description="Crown jewels reachable from affected assets"
     )
+    reachable: bool = Field(default=False, description="True if a graph path reaches a crown jewel")
+    reachability: ReachabilityStatus = Field(default_factory=ReachabilityStatus)
+    attack_paths_count: int = Field(default=0, ge=0)
+    crown_jewels: List[str] = Field(default_factory=list, description="Alias for reachable_crown_jewels")
     rank_reason: str = Field(..., description="Explanation of why this CVE received this priority")
+    summary: str = Field(default="", description="Concise vulnerability context and limitations summary")
+    provenance: ProvenanceRecord = Field(default_factory=ProvenanceRecord)
+    freshness: FreshnessStatus = Field(default="unknown")
+    risk: Optional[RiskAssessment] = Field(default=None)
 
 class ServiceCveValidation(BaseModel):
     """Validation outcome for a service and CVE pairing against graph topology."""
@@ -85,6 +148,8 @@ class ServiceModel(BaseModel):
     tier: str = Field(..., description="Service criticality tier")
     critical: bool = Field(..., description="Whether the service is mission critical")
     language: str = Field(..., description="Primary programming language")
+    provenance: ProvenanceRecord = Field(default_factory=ProvenanceRecord)
+    freshness: FreshnessStatus = Field(default="unknown")
 
 
 class OwnerOnCall(BaseModel):

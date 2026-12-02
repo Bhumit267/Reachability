@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
     llm_base_url: str = Field(default="https://ollama.com/v1", alias="LLM_BASE_URL")
 
+    # Configurable data freshness thresholds (in hours)
+    freshness_stale_hours: float = Field(default=24.0, ge=0.0, alias="FRESHNESS_STALE_HOURS")
+    freshness_observed_ttl_hours: float = Field(default=168.0, ge=0.0, alias="FRESHNESS_OBSERVED_TTL_HOURS")
+    freshness_verified_ttl_hours: float = Field(default=72.0, ge=0.0, alias="FRESHNESS_VERIFIED_TTL_HOURS")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

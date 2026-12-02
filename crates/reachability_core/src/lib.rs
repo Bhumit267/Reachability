@@ -1,7 +1,7 @@
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
 use pyo3::prelude::*;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Clone, Debug)]
 pub struct NodeData {
@@ -23,6 +23,8 @@ pub struct EdgeData {
 pub struct PyAttackPath {
     #[pyo3(get)]
     pub nodes: Vec<String>,
+    #[pyo3(get)]
+    pub node_ids: Vec<String>,
     #[pyo3(get)]
     pub edges: Vec<String>,
     #[pyo3(get)]
@@ -58,7 +60,15 @@ impl ReachabilityGraph {
         }
     }
 
-    pub fn add_node(&mut self, id: String, label: String, name: String, node_type: Option<String>, cvss: Option<f64>) -> bool {
+    #[pyo3(signature = (id, label, name, node_type=None, cvss=None))]
+    pub fn add_node(
+        &mut self,
+        id: String,
+        label: String,
+        name: String,
+        node_type: Option<String>,
+        cvss: Option<f64>,
+    ) -> bool {
         if self.node_indices.contains_key(&id) {
             return false;
         }
@@ -74,7 +84,14 @@ impl ReachabilityGraph {
         true
     }
 
-    pub fn add_edge(&mut self, source_id: String, target_id: String, rel_type: String, weight: Option<f32>) -> bool {
+    #[pyo3(signature = (source_id, target_id, rel_type, weight=None))]
+    pub fn add_edge(
+        &mut self,
+        source_id: String,
+        target_id: String,
+        rel_type: String,
+        weight: Option<f32>,
+    ) -> bool {
         let s_idx = match self.node_indices.get(&source_id) {
             Some(&idx) => idx,
             None => return false,
@@ -101,6 +118,7 @@ impl ReachabilityGraph {
     }
 
     /// High-performance breadth-first traversal discovering traversable attack paths to Crown Jewels.
+    #[pyo3(signature = (start_id, max_hops=None))]
     pub fn find_attack_paths(&self, start_id: String, max_hops: Option<usize>) -> Vec<PyAttackPath> {
         let max_depth = max_hops.unwrap_or(6);
         let start_idx = match self.node_indices.get(&start_id) {
@@ -109,7 +127,6 @@ impl ReachabilityGraph {
         };
 
         let mut results = Vec::new();
-        // Queue stores (current_node, path_nodes, path_edges)
         let mut queue = VecDeque::new();
         queue.push_back((start_idx, vec![start_idx], Vec::<String>::new()));
 
@@ -119,23 +136,24 @@ impl ReachabilityGraph {
             }
 
             let curr_data = &self.graph[curr];
-            if curr_data.label == "CrownJewel" || curr_data.node_type == "crown_jewel" {
-                if path_nodes.len() > 1 {
-                    let hops = path_nodes.len() - 1;
-                    let readable_nodes: Vec<String> = path_nodes.iter().map(|&idx| self.graph[idx].name.clone()).collect();
-                    let readable = readable_nodes.join(" -> ");
-                    let risk = (10.0 - (hops as f64 - 1.0) * 1.5).max(1.0);
+            if (curr_data.label == "CrownJewel" || curr_data.node_type == "crown_jewel") && path_nodes.len() > 1 {
+                let hops = path_nodes.len() - 1;
+                let readable_nodes: Vec<String> = path_nodes.iter().map(|&idx| self.graph[idx].name.clone()).collect();
+                let node_ids: Vec<String> = path_nodes.iter().map(|&idx| self.graph[idx].id.clone()).collect();
+                let readable = readable_nodes.join(" -> ");
+                let effective_hops = if hops >= 2 { hops - 2 } else { 0 };
+                let risk = (10.0 - (effective_hops as f64) * 1.5).max(1.0);
 
-                    results.push(PyAttackPath {
-                        nodes: readable_nodes,
-                        edges: path_edges.clone(),
-                        readable,
-                        crown_jewel: curr_data.name.clone(),
-                        hops,
-                        risk_score: (risk * 10.0).round() / 10.0,
-                    });
-                    continue;
-                }
+                results.push(PyAttackPath {
+                    nodes: readable_nodes,
+                    node_ids,
+                    edges: path_edges.clone(),
+                    readable,
+                    crown_jewel: curr_data.name.clone(),
+                    hops,
+                    risk_score: (risk * 10.0).round() / 10.0,
+                });
+                continue;
             }
 
             for edge in self.graph.edges(curr) {
@@ -150,14 +168,20 @@ impl ReachabilityGraph {
             }
         }
 
-        results.sort_by(|a, b| b.risk_score.partial_cmp(&a.risk_score).unwrap_or(std::cmp::Ordering::Equal));
+        results.sort_by(|a, b| {
+            b.risk_score
+                .partial_cmp(&a.risk_score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.hops.cmp(&b.hops))
+        });
         results
     }
 
     pub fn calculate_risk_score(&self, hops: usize, cvss: f64) -> f64 {
-        let base_risk = (10.0 - (hops as f64 - 1.0) * 1.5).max(1.0);
-        let cvss_weight = cvss / 10.0;
-        let final_score = base_risk * 0.7 + (cvss_weight * 10.0) * 0.3;
+        let effective_hops = if hops >= 2 { hops - 2 } else { 0 };
+        let base_risk = (10.0 - (effective_hops as f64) * 1.5).max(1.0);
+        let cvss_weight = (cvss / 10.0).clamp(0.0, 1.0);
+        let final_score = base_risk * 0.4 + (cvss_weight * 10.0) * 0.6;
         (final_score * 10.0).round() / 10.0
     }
 }

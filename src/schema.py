@@ -10,6 +10,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from src.db import Graph, get_graph
+from src.provenance import DEFAULT_SEED_SOURCE, DEFAULT_SEED_TIMESTAMP
 
 NODE_KEYS: Dict[str, str] = {
     "Service": "id",
@@ -71,6 +72,26 @@ def load_seed(seed_path: Optional[str] = None, graph: Optional[Graph] = None) ->
     statements = parse_cypher_file(path)
     for statement in statements:
         g.query(statement)
+
+    # Ensure all seeded nodes and relationships carry honest simulated provenance
+    seed_params = {
+        "source": DEFAULT_SEED_SOURCE,
+        "source_type": "seed",
+        "evidence_type": "simulated",
+        "ts": DEFAULT_SEED_TIMESTAMP,
+    }
+    g.query(
+        "MATCH (n) WHERE n.source_type IS NULL "
+        "SET n.source = $source, n.source_type = $source_type, "
+        "n.evidence_type = $evidence_type, n.first_seen = $ts, n.last_seen = $ts",
+        seed_params,
+    )
+    g.query(
+        "MATCH ()-[r]->() WHERE r.source_type IS NULL "
+        "SET r.source = $source, r.source_type = $source_type, "
+        "r.evidence_type = $evidence_type, r.first_seen = $ts, r.last_seen = $ts",
+        seed_params,
+    )
 
     return len(statements)
 

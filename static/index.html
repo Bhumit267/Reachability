@@ -100,28 +100,28 @@
     <div class="panel p-4">
       <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
         <span>Active Vulnerability</span>
-        <span id="badge-cve-severity" class="badge badge-critical text-[10px]">CVSS 10.0</span>
+        <span id="badge-cve-severity" class="badge badge-critical text-[10px]">LOADING</span>
       </div>
       <div id="stat-active-cve" class="text-lg font-bold text-red-400 font-mono truncate">CVE-2024-3094</div>
-      <div class="text-xs text-slate-400 mt-0.5 truncate">XZ Utils Pre-auth RCE</div>
+      <div id="stat-active-cve-sub" class="text-xs text-slate-400 mt-0.5 truncate">CVSS Reference (not exploitation proof)</div>
     </div>
 
     <div class="panel p-4">
       <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
         <span>Crown Jewels at Risk</span>
-        <span id="badge-reachability" class="badge badge-critical text-[10px]">REACHABLE</span>
+        <span id="badge-reachability" class="badge badge-amber text-[10px]">CHECKING</span>
       </div>
-      <div id="stat-crown-jewel" class="text-lg font-bold text-amber-300 font-mono truncate">PaymentLedger</div>
-      <div id="stat-hop-count" class="text-xs text-slate-400 mt-0.5">2 Hops // Direct Network & IAM</div>
+      <div id="stat-crown-jewel" class="text-lg font-bold text-amber-300 font-mono truncate">-</div>
+      <div id="stat-hop-count" class="text-xs text-slate-400 mt-0.5">Evaluating graph evidence...</div>
     </div>
 
     <div class="panel p-4">
       <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
         <span>Containment Posture</span>
-        <span id="stat-containment-badge" class="badge badge-amber text-[10px]">READY</span>
+        <span id="stat-containment-badge" class="badge badge-simulated text-[10px]">SIMULATED</span>
       </div>
       <div id="stat-containment-status" class="text-lg font-bold text-emerald-400 font-mono">STANDBY</div>
-      <div class="text-xs text-slate-400 mt-0.5">Automated Runbook Armed</div>
+      <div class="text-xs text-slate-400 mt-0.5">Simulated Runbook Mode (Dry-Run)</div>
     </div>
   </div>
 
@@ -190,15 +190,55 @@
           <!-- Canvas with force layout -->
           <canvas id="topology-canvas"></canvas>
 
+          <!-- Canvas Legend -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-2 pt-2 text-[10px] font-mono text-slate-400">
+            <span>Solid line = Verified edge | Dashed line = Simulated / Unverified edge</span>
+            <span id="topology-freshness-summary" class="text-amber-300">Freshness: Checking...</span>
+          </div>
+
           <!-- Floating Attack Path Info Pill -->
-          <div class="absolute bottom-4 left-4 right-4 bg-slate-950/90 border border-slate-800 p-3 rounded-lg backdrop-blur-md">
-            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
-              <span>Verified Traversal Path</span>
-              <span class="text-red-400 font-mono text-[10px]">THREAT VECTOR ACTIVE</span>
+          <div class="mt-2 bg-slate-950/90 border border-slate-800 p-3 rounded-lg backdrop-blur-md">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between gap-2">
+              <span>Modeled Attack Path</span>
+              <span id="path-epistemic-badge" class="badge badge-simulated text-[10px]">SIMULATED · UNVERIFIED</span>
             </div>
-            <div id="path-readable-text" class="text-xs font-mono text-cyan-300 truncate">
-              payments-api → RUNS_ON → k8s-node-01 → REACHES → PaymentLedger
+            <div id="path-readable-text" class="text-xs font-mono text-cyan-300 break-words">
+              Loading attack-path evidence...
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attack Path Evidence, Verification & Limitations Panel -->
+      <div class="panel p-4 space-y-3" id="evidence-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Evidence, Verification & Risk Breakdown
+          </div>
+          <div id="evidence-trust-badges" class="flex flex-wrap gap-1.5 text-[10px] font-mono"></div>
+        </div>
+
+        <div id="path-explanation-box" class="text-xs text-slate-300 bg-slate-900/60 p-2.5 rounded border border-slate-800">
+          Select a service and CVE to inspect relationship provenance, freshness, and risk factors.
+        </div>
+
+        <div id="risk-breakdown-box" class="text-[11px] font-mono text-slate-300 bg-slate-900/50 p-2.5 rounded border border-slate-800 space-y-1">
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Per-Relationship Evidence & Freshness</div>
+          <div id="hop-evidence-list" class="space-y-1.5 text-[11px] font-mono"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">Limitations & Missing Evidence</div>
+            <ul id="path-limitations-list" class="text-[11px] text-slate-300 list-disc list-inside space-y-0.5"></ul>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Modeling Assumptions</div>
+            <ul id="path-assumptions-list" class="text-[11px] text-slate-400 list-disc list-inside space-y-0.5"></ul>
           </div>
         </div>
       </div>
@@ -207,10 +247,10 @@
       <div class="panel p-4">
         <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
           <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>
-          Node Telemetry & Security Context
+          Node Telemetry & Provenance Context
         </div>
         <div id="node-inspector-details" class="text-xs text-slate-300 font-mono bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-          Click any node on the graph canvas to inspect its IAM permissions, IP routing, and blast radius.
+          Click any node on the graph canvas to inspect its provenance, freshness, IAM context, and blast radius.
         </div>
       </div>
     </div>
@@ -229,23 +269,22 @@
         <div class="panel-body space-y-3 text-xs">
           <div>
             <span class="text-slate-400 font-semibold block mb-0.5">Repository:</span>
-            <span id="code-repo" class="font-mono text-cyan-300">github.com/enterprise/payments-api</span>
+            <span id="code-repo" class="font-mono text-cyan-300">Loading...</span>
           </div>
           <div>
-            <span class="text-slate-400 font-semibold block mb-0.5">Vulnerable Code Files:</span>
+            <span class="text-slate-400 font-semibold block mb-0.5">Mapped Code Files:</span>
             <ul id="code-files" class="font-mono text-slate-300 list-disc list-inside space-y-0.5">
-              <li>src/transport/crypto.py</li>
-              <li>src/auth/jwt_validator.py</li>
+              <li>Loading repository files...</li>
             </ul>
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
             <div>
               <span class="text-slate-400 block text-[11px]">Service Owner:</span>
-              <span id="code-owner" class="font-bold text-white">Payments Core</span>
+              <span id="code-owner" class="font-bold text-white">Loading...</span>
             </div>
             <div>
               <span class="text-slate-400 block text-[11px]">On-Call Engineer:</span>
-              <span id="code-oncall" class="font-bold text-emerald-300">Sarah Chen</span>
+              <span id="code-oncall" class="font-bold text-emerald-300">Loading...</span>
             </div>
           </div>
         </div>
@@ -258,12 +297,12 @@
             <svg class="w-4 h-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             Active Incident Command
           </span>
-          <span id="active-incident-id" class="font-mono text-[11px] text-slate-400">INC-READY</span>
+          <span id="active-incident-id" class="font-mono text-[11px] text-amber-300">SIMULATED RUNBOOK</span>
         </div>
         <div class="panel-body space-y-3">
           <button id="btn-execute-containment" onclick="triggerContainment()" class="w-full btn-cyber btn-contain text-sm py-3">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            ⚡ Execute Autonomous Containment
+            Execute Simulated Containment
           </button>
 
           <!-- Live Terminal Window -->

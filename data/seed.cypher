@@ -40,7 +40,7 @@ MERGE (a14:Asset {id: 'asset-vault-node-01', name: 'hashicorp-vault-prod-01', ty
 MERGE (a15:Asset {id: 'asset-audit-collector-01', name: 'fluentbit-audit-prod-01', type: 'server', ip: '10.0.2.14', zone: 'us-east-1b'});
 
 // --- 4. VULNERABILITIES (3-4 per asset, CRITICAL CVE on payments-api asset) ---
-MERGE (v_crit:Vulnerability {id: 'CVE-2024-3094', cve_id: 'CVE-2024-3094', title: 'XZ Utils Backdoor Remote Code Execution', severity: 'CRITICAL', cvss: 10.0, published: '2024-03-29'});
+MERGE (v_crit:Vulnerability {id: 'CVE-2024-3094', cve_id: 'CVE-2024-3094', title: 'XZ Utils Backdoor Remote Code Execution', severity: 'CRITICAL', cvss: 10.0, published: '2024-03-29', source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'});
 MERGE (v2:Vulnerability {id: 'CVE-2023-44487', cve_id: 'CVE-2023-44487', title: 'HTTP/2 Rapid Reset Attack', severity: 'HIGH', cvss: 7.5, published: '2023-10-10'});
 MERGE (v3:Vulnerability {id: 'CVE-2024-21626', cve_id: 'CVE-2024-21626', title: 'runc Container Breakout via File Descriptor Leak', severity: 'HIGH', cvss: 8.6, published: '2024-01-31'});
 MERGE (v4:Vulnerability {id: 'CVE-2023-48795', cve_id: 'CVE-2023-48795', title: 'Terrapin SSH Protocol Prefix Truncation', severity: 'MEDIUM', cvss: 5.9, published: '2023-12-18'});
@@ -85,13 +85,13 @@ MATCH (s:Service {id: 'svc-analytics-pipeline'}), (a:Asset {id: 'asset-analytics
 MATCH (s:Service {id: 'svc-search-api'}), (a:Asset {id: 'asset-search-cluster-01'}) MERGE (s)-[:RUNS_ON]->(a);
 MATCH (s:Service {id: 'svc-shipping-gateway'}), (a:Asset {id: 'asset-shipping-edge-01'}) MERGE (s)-[:RUNS_ON]->(a);
 
-// --- 6. ASSET -> CROWN JEWEL REACHABILITY ---
-MATCH (a:Asset {id: 'asset-payments-prod-01'}), (cj:CrownJewel {id: 'cj-payment-ledger'}) MERGE (a)-[:REACHES {protocol: 'mTLS', port: 8443, direct: true}]->(cj);
-MATCH (a:Asset {id: 'asset-payments-prod-01'}), (cj:CrownJewel {id: 'cj-customer-pii'}) MERGE (a)-[:REACHES {protocol: 'PostgresSSL', port: 5432, direct: true}]->(cj);
-MATCH (a:Asset {id: 'asset-auth-prod-01'}), (cj:CrownJewel {id: 'cj-auth-secrets'}) MERGE (a)-[:REACHES {protocol: 'gRPC', port: 9000, direct: true}]->(cj);
-MATCH (a:Asset {id: 'asset-billing-worker-01'}), (cj:CrownJewel {id: 'cj-payment-ledger'}) MERGE (a)-[:REACHES {protocol: 'mTLS', port: 8443, direct: true}]->(cj);
-MATCH (a:Asset {id: 'asset-vault-node-01'}), (cj:CrownJewel {id: 'cj-customer-vault'}) MERGE (a)-[:REACHES {protocol: 'HTTPS', port: 8200, direct: true}]->(cj);
-MATCH (a:Asset {id: 'asset-audit-collector-01'}), (cj:CrownJewel {id: 'cj-audit-log'}) MERGE (a)-[:REACHES {protocol: 'TCP', port: 24224, direct: true}]->(cj);
+// --- 6. ASSET -> CROWN JEWEL REACHABILITY (Modeled/Simulated Seed Topology) ---
+MATCH (a:Asset {id: 'asset-payments-prod-01'}), (cj:CrownJewel {id: 'cj-payment-ledger'}) MERGE (a)-[:REACHES {protocol: 'mTLS', port: 8443, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
+MATCH (a:Asset {id: 'asset-payments-prod-01'}), (cj:CrownJewel {id: 'cj-customer-pii'}) MERGE (a)-[:REACHES {protocol: 'PostgresSSL', port: 5432, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
+MATCH (a:Asset {id: 'asset-auth-prod-01'}), (cj:CrownJewel {id: 'cj-auth-secrets'}) MERGE (a)-[:REACHES {protocol: 'gRPC', port: 9000, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
+MATCH (a:Asset {id: 'asset-billing-worker-01'}), (cj:CrownJewel {id: 'cj-payment-ledger'}) MERGE (a)-[:REACHES {protocol: 'mTLS', port: 8443, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
+MATCH (a:Asset {id: 'asset-vault-node-01'}), (cj:CrownJewel {id: 'cj-customer-vault'}) MERGE (a)-[:REACHES {protocol: 'HTTPS', port: 8200, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
+MATCH (a:Asset {id: 'asset-audit-collector-01'}), (cj:CrownJewel {id: 'cj-audit-log'}) MERGE (a)-[:REACHES {protocol: 'TCP', port: 24224, direct: true, source: 'data/seed.cypher', source_type: 'seed', evidence_type: 'simulated', first_seen: '2024-10-01T00:00:00Z', last_seen: '2024-10-01T00:00:00Z'}]->(cj);
 
 // --- 7. OWNERS & ON-CALL (5 Owners, 5 OnCall) ---
 MERGE (o1:Owner {id: 'owner-alice', name: 'Alice Smith', team: 'Payments Core Team', email: 'alice.smith@fintech.io', slack: '@alice'});
